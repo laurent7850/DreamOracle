@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { ownerScope, requireUserId } from "@/lib/dal";
 import { Moon, PlusCircle, BookOpen, Sparkles, Calendar, BarChart3, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,20 +13,22 @@ import { DashboardStreak } from "@/components/dashboard/DashboardStreak";
 import type { Dream as PrismaDream } from "@prisma/client";
 
 export default async function DashboardPage() {
+  // SECURITY: resolve the user here, not only in the layout (see lib/dal.ts).
+  const userId = await requireUserId();
   const session = await auth();
 
   const [recentDreams, dreamCount, interpretedCount] = await Promise.all([
     prisma.dream.findMany({
-      where: { userId: session?.user?.id },
+      where: ownerScope(userId),
       orderBy: { dreamDate: "desc" },
       take: 5,
     }),
     prisma.dream.count({
-      where: { userId: session?.user?.id },
+      where: ownerScope(userId),
     }),
     prisma.dream.count({
       where: {
-        userId: session?.user?.id,
+        ...ownerScope(userId),
         interpretation: { not: null },
       },
     }),
@@ -38,7 +41,7 @@ export default async function DashboardPage() {
 
   const dreamsThisMonth = await prisma.dream.count({
     where: {
-      userId: session?.user?.id,
+      ...ownerScope(userId),
       dreamDate: { gte: startOfMonth },
     },
   });
@@ -50,7 +53,7 @@ export default async function DashboardPage() {
 
   const dreamsThisWeek = await prisma.dream.count({
     where: {
-      userId: session?.user?.id,
+      ...ownerScope(userId),
       dreamDate: { gte: startOfWeek },
     },
   });
@@ -60,7 +63,7 @@ export default async function DashboardPage() {
   let longestStreak = 0;
   if (recentDreams.length > 0) {
     const allDreamDates = await prisma.dream.findMany({
-      where: { userId: session?.user?.id },
+      where: ownerScope(userId),
       select: { dreamDate: true },
       orderBy: { dreamDate: "desc" },
     });

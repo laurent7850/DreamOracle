@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db"
 import { Moon, ArrowLeft, Calendar, Clock } from "lucide-react"
 import type { Metadata } from "next"
 import { ArticleJsonLd, BreadcrumbJsonLd } from "@/components/seo/JsonLd"
+import { sanitizeBlogHtml } from "@/lib/sanitize-blog-html"
 
 export const dynamic = "force-dynamic"
 
@@ -155,7 +156,9 @@ export default async function BlogPostPage({
           <div className="border-t border-mystic-900/20 pt-8">
             <div
               className="prose prose-lg prose-invert max-w-none prose-headings:font-display prose-headings:text-lunar prose-p:font-body prose-p:text-lunar/70 prose-a:text-mystic-400 prose-strong:text-lunar prose-li:text-lunar/70 prose-hr:border-mystic-900/20"
-              dangerouslySetInnerHTML={{ __html: post.content || "" }}
+              // SECURITY: sanitized on every render, so posts stored before write-time
+              // sanitization existed (or written another way) never reach the page raw.
+              dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(post.content) }}
             />
           </div>
         </article>

@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-
-const CRON_SECRET = process.env.CRON_SECRET;
+import { isCronAuthorized } from "@/lib/bearer-auth";
 
 export async function GET(request: NextRequest) {
   // Verify authorization
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${CRON_SECRET}`) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

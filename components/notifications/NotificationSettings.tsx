@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Bell, BellOff, Clock, Loader2, CheckCircle, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,13 +39,35 @@ const HOURS = Array.from({ length: 12 }, (_, i) => {
   };
 });
 
+// Push support and the permission are read straight from the browser; neither
+// exposes a change event we need, so the store never notifies.
+function subscribeNoop(): () => void {
+  return () => {};
+}
+
+function getPushSupported(): boolean {
+  return "serviceWorker" in navigator && "PushManager" in window;
+}
+
+function getNotificationPermission(): NotificationPermission {
+  return getPushSupported() ? Notification.permission : "default";
+}
+
 export function NotificationSettings({
   initialSettings,
 }: NotificationSettingsProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [isSubscribing, setIsSubscribing] = useState(false);
-  const [pushSupported, setPushSupported] = useState(false);
-  const [pushPermission, setPushPermission] = useState<NotificationPermission>("default");
+  // Browser capabilities: false / "default" on the server and during hydration.
+  const pushSupported = useSyncExternalStore(subscribeNoop, getPushSupported, () => false);
+  const browserPermission = useSyncExternalStore(
+    subscribeNoop,
+    getNotificationPermission,
+    (): NotificationPermission => "default",
+  );
+  // The user's answer to our own permission prompt, once given.
+  const [requestedPermission, setRequestedPermission] = useState<NotificationPermission | null>(null);
+  const pushPermission = requestedPermission ?? browserPermission;
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [settings, setSettings] = useState({
     notificationsEnabled: initialSettings.notificationsEnabled,
@@ -53,20 +75,16 @@ export function NotificationSettings({
     reminderDays: JSON.parse(initialSettings.reminderDays || "[0,1,2,3,4,5,6]") as number[],
   });
 
-  // Check push notification support and subscription status
+  // Check if already subscribed
   useEffect(() => {
-    if ("serviceWorker" in navigator && "PushManager" in window) {
-      setPushSupported(true);
-      setPushPermission(Notification.permission);
-
-      // Check if already subscribed
+    if (pushSupported) {
       navigator.serviceWorker.ready.then((registration) => {
         registration.pushManager.getSubscription().then((subscription) => {
           setIsSubscribed(!!subscription);
         });
       });
     }
-  }, []);
+  }, [pushSupported]);
 
   const registerServiceWorker = useCallback(async () => {
     if (!("serviceWorker" in navigator)) {
@@ -89,7 +107,7 @@ export function NotificationSettings({
     try {
       // Request notification permission
       const permission = await Notification.requestPermission();
-      setPushPermission(permission);
+      setRequestedPermission(permission);
 
       if (permission !== "granted") {
         toast.error("Permission de notification refusée");

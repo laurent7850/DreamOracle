@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { isCronAuthorized } from '@/lib/bearer-auth';
 
 /** Shape returned by the diagnostic user query (Prisma select). */
 interface DiagnosticUser {
@@ -19,9 +20,7 @@ interface DiagnosticUser {
 
 // GET /api/admin/diagnostic — Quick diagnostic stats (protected by CRON_SECRET)
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

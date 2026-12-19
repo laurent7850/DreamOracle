@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -37,6 +37,19 @@ interface Symbol {
 
 type TabType = "personal" | "library";
 
+interface SymbolsResponse {
+  symbols: Symbol[];
+  dreamSymbolCounts?: Record<string, number>;
+}
+
+/** Resolves to null when the user's plan has no access to the dictionary. */
+async function fetchSymbolsData(): Promise<SymbolsResponse | null> {
+  const res = await fetch("/api/symbols");
+  if (res.status === 403) return null;
+  if (!res.ok) throw new Error("Failed to fetch");
+  return res.json();
+}
+
 export default function SymbolsPage() {
   const [symbols, setSymbols] = useState<Symbol[]>([]);
   const [dreamSymbolCounts, setDreamSymbolCounts] = useState<Record<string, number>>({});
@@ -52,33 +65,34 @@ export default function SymbolsPage() {
   const [importingSymbol, setImportingSymbol] = useState<string | null>(null);
   const { toast } = useToast();
 
+  // State is set in promise callbacks, never synchronously from the effect.
+  const fetchSymbols = useCallback(
+    () =>
+      fetchSymbolsData()
+        .then((data) => {
+          if (!data) {
+            setHasAccess(false);
+            return;
+          }
+          setSymbols(data.symbols);
+          setDreamSymbolCounts(data.dreamSymbolCounts || {});
+          setHasAccess(true);
+        })
+        .catch((error) => {
+          console.error(error);
+          toast({
+            title: "Erreur",
+            description: "Impossible de charger le dictionnaire.",
+            variant: "destructive",
+          });
+        })
+        .finally(() => setLoading(false)),
+    [toast],
+  );
+
   useEffect(() => {
     fetchSymbols();
-  }, []);
-
-  const fetchSymbols = async () => {
-    try {
-      const res = await fetch("/api/symbols");
-      if (res.status === 403) {
-        setHasAccess(false);
-        return;
-      }
-      if (!res.ok) throw new Error("Failed to fetch");
-      const data = await res.json();
-      setSymbols(data.symbols);
-      setDreamSymbolCounts(data.dreamSymbolCounts || {});
-      setHasAccess(true);
-    } catch (error) {
-      console.error(error);
-      toast({
-        title: "Erreur",
-        description: "Impossible de charger le dictionnaire.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [fetchSymbols]);
 
   const handleAdd = async () => {
     if (!newSymbol.name || !newSymbol.meaning) return;

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { ownerScope, requireUserId } from "@/lib/dal";
 import { Moon, PlusCircle, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,14 +17,15 @@ export default async function DreamsPage({
 }: {
   searchParams: Promise<{ page?: string; search?: string }>;
 }) {
-  const session = await auth();
+  // SECURITY: resolve the user here, not only in the layout (see lib/dal.ts).
+  const userId = await requireUserId();
   const params = await searchParams;
   const page = parseInt(params.page || "1");
   const search = params.search || "";
   const limit = 10;
 
   const where = {
-    userId: session?.user?.id,
+    ...ownerScope(userId),
     ...(search && {
       OR: [
         { title: { contains: search } },

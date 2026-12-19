@@ -235,6 +235,11 @@ npx mkcert create-cert
 npm run dev:https
 ```
 
+> **Exposition réseau.** `next dev` écoute par défaut sur toutes les interfaces
+> (`0.0.0.0`). `npm run dev` et `npm run dev:https` sont donc liés à `localhost`.
+> Seul `npm run dev:mobile` expose le serveur de dev sur le réseau local, pour tester
+> sur téléphone : à lancer uniquement sur un réseau de confiance, et à arrêter ensuite.
+
 ---
 
 ## Tâches CRON
