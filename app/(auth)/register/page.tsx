@@ -28,11 +28,6 @@ function RegisterForm() {
   const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [utmParams, setUtmParams] = useState<{
-    utm_source?: string;
-    utm_campaign?: string;
-    utm_medium?: string;
-  }>({});
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -40,22 +35,22 @@ function RegisterForm() {
     confirmPassword: "",
   });
 
-  // Capture UTM params from URL on page load
+  // Store UTM params from the URL in sessionStorage so they survive navigation
   useEffect(() => {
-    const source = searchParams.get("utm_source") || sessionStorage.getItem("utm_source") || undefined;
-    const campaign = searchParams.get("utm_campaign") || sessionStorage.getItem("utm_campaign") || undefined;
-    const medium = searchParams.get("utm_medium") || sessionStorage.getItem("utm_medium") || undefined;
-
-    // Store in sessionStorage so they survive navigation
     if (searchParams.get("utm_source")) sessionStorage.setItem("utm_source", searchParams.get("utm_source")!);
     if (searchParams.get("utm_campaign")) sessionStorage.setItem("utm_campaign", searchParams.get("utm_campaign")!);
     if (searchParams.get("utm_medium")) sessionStorage.setItem("utm_medium", searchParams.get("utm_medium")!);
-
-    setUtmParams({ utm_source: source, utm_campaign: campaign, utm_medium: medium });
   }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // URL first, then what an earlier page of this session stored
+    const utmParams = {
+      utm_source: searchParams.get("utm_source") || sessionStorage.getItem("utm_source") || undefined,
+      utm_campaign: searchParams.get("utm_campaign") || sessionStorage.getItem("utm_campaign") || undefined,
+      utm_medium: searchParams.get("utm_medium") || sessionStorage.getItem("utm_medium") || undefined,
+    };
 
     if (formData.password !== formData.confirmPassword) {
       toast.error("Les mots de passe ne correspondent pas");

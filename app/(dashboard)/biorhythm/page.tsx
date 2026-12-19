@@ -442,29 +442,38 @@ function computeCyclesFromChart(chartData: ChartDay[], index: number): Biorhythm
   });
 }
 
+async function fetchBiorhythm(): Promise<BiorhythmData> {
+  const dateStr = new Date().toISOString().split("T")[0];
+  const res = await fetch(`/api/biorhythm?date=${dateStr}`);
+  return res.json();
+}
+
 export default function BiorhythmPage() {
   const [data, setData] = useState<BiorhythmData | null>(null);
   const [loading, setLoading] = useState(true);
   // selectedIndex: index into chartData (0..60), center=30 is "today"
   const [selectedIndex, setSelectedIndex] = useState(30);
 
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const dateStr = new Date().toISOString().split("T")[0];
-      const res = await fetch(`/api/biorhythm?date=${dateStr}`);
-      const json = await res.json();
-      setData(json);
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false);
-    }
-  };
+  // `loading` starts true, so the initial load only has to clear it. State is
+  // set in promise callbacks, never synchronously from the effect.
+  const loadData = useCallback(
+    () =>
+      fetchBiorhythm()
+        .then(setData, () => {
+          // ignore
+        })
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    loadData();
+  }, [loadData]);
+
+  const reloadData = () => {
+    setLoading(true);
+    loadData();
+  };
 
   // Compute current cycles from chart data based on slider
   const currentCycles = useMemo(() => {
@@ -494,7 +503,7 @@ export default function BiorhythmPage() {
   }
 
   if (data?.needsBirthDate) {
-    return <BirthDateForm onSaved={() => fetchData()} />;
+    return <BirthDateForm onSaved={reloadData} />;
   }
 
   if (!data?.chartData) {

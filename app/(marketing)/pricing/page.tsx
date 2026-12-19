@@ -55,7 +55,7 @@ function PricingContent() {
       const data = await response.json();
 
       if (data.url) {
-        window.location.href = data.url;
+        window.location.assign(data.url);
       } else {
         alert(data.error || "Erreur lors de la création de la session de paiement");
       }

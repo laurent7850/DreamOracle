@@ -83,12 +83,14 @@ export function SubscriptionSection({
   trialEndsAt,
 }: SubscriptionSectionProps) {
   const [loadingPortal, setLoadingPortal] = useState(false);
+  // Read the clock once, when the section mounts, so re-renders stay pure.
+  const [now] = useState(() => Date.now());
   const statusInfo = STATUS_MAP[status] || STATUS_MAP.active;
   const isFree = tier === "FREE";
   const isCanceled = status === "canceled" && subscriptionEnds;
 
   const trialDaysLeft = isTrialing && trialEndsAt
-    ? Math.max(0, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+    ? Math.max(0, Math.ceil((new Date(trialEndsAt).getTime() - now) / (1000 * 60 * 60 * 24)))
     : 0;
 
   const handleManageSubscription = async () => {

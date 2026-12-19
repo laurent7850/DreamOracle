@@ -22,7 +22,6 @@ interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
-  timestamp: Date;
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -32,9 +31,31 @@ const SUGGESTED_QUESTIONS = [
   "Pourquoi je fais souvent des rêves lucides ?",
 ];
 
+const RESTART_GREETING = `🌙 Nouvelle conversation ! Comment puis-je t'aider à explorer tes rêves aujourd'hui ?`;
+
+function welcomeGreeting(name: string | null | undefined): string {
+  return `🌙 Bienvenue, ${name || "voyageur des rêves"} !
+
+Je suis ton Dream Coach, ton guide personnel dans l'univers onirique. J'ai accès à ton journal de rêves et je peux t'aider à :
+
+✨ Comprendre les patterns récurrents dans tes rêves
+🔮 Décrypter la signification de tes symboles personnels
+🌟 Améliorer ta capacité à te souvenir de tes rêves
+💫 Explorer les messages de ton subconscient
+
+Pose-moi une question sur tes rêves, ou choisis une suggestion ci-dessous !`;
+}
+
+// Called from event handlers only: reading the clock here keeps render pure.
+function createMessage(role: Message["role"], content: string): Message {
+  return { id: `${role}-${Date.now()}`, role, content };
+}
+
 export default function DreamCoachPage() {
   const { data: session } = useSession();
-  const [messages, setMessages] = useState<Message[]>([]);
+  // The exchanged messages; the greeting shown above them is derived below.
+  const [conversation, setConversation] = useState<Message[]>([]);
+  const [greeting, setGreeting] = useState<"welcome" | "restart">("welcome");
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [hasAccess, setHasAccess] = useState<boolean | null>(null);
@@ -55,51 +76,32 @@ export default function DreamCoachPage() {
     checkAccess();
   }, []);
 
-  // Auto-scroll to bottom
+  // The greeting opens every conversation; it is never sent to the API.
+  const messages: Message[] = [
+    {
+      id: "greeting",
+      role: "assistant",
+      content: greeting === "welcome" ? welcomeGreeting(session?.user?.name) : RESTART_GREETING,
+    },
+    ...conversation,
+  ];
+
+  // Auto-scroll to bottom when the chat appears and when a message is added
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  // Initial greeting
-  useEffect(() => {
-    if (hasAccess && messages.length === 0) {
-      const greeting: Message = {
-        id: "greeting",
-        role: "assistant",
-        content: `🌙 Bienvenue, ${session?.user?.name || "voyageur des rêves"} !
-
-Je suis ton Dream Coach, ton guide personnel dans l'univers onirique. J'ai accès à ton journal de rêves et je peux t'aider à :
-
-✨ Comprendre les patterns récurrents dans tes rêves
-🔮 Décrypter la signification de tes symboles personnels
-🌟 Améliorer ta capacité à te souvenir de tes rêves
-💫 Explorer les messages de ton subconscient
-
-Pose-moi une question sur tes rêves, ou choisis une suggestion ci-dessous !`,
-        timestamp: new Date(),
-      };
-      setMessages([greeting]);
-    }
-  }, [hasAccess, session?.user?.name]);
+  }, [conversation, hasAccess]);
 
   const sendMessage = async (content: string) => {
     if (!content.trim() || isLoading) return;
 
-    const userMessage: Message = {
-      id: `user-${Date.now()}`,
-      role: "user",
-      content: content.trim(),
-      timestamp: new Date(),
-    };
+    const userMessage = createMessage("user", content.trim());
 
-    setMessages((prev) => [...prev, userMessage]);
+    setConversation((prev) => [...prev, userMessage]);
     setInput("");
     setIsLoading(true);
 
     try {
-      // Prepare messages for API (exclude greeting)
-      const apiMessages = [...messages, userMessage]
-        .filter((m) => m.id !== "greeting")
+      const apiMessages = [...conversation, userMessage]
         .map((m) => ({
           role: m.role,
           content: m.content,
@@ -126,14 +128,9 @@ Pose-moi une question sur tes rêves, ou choisis une suggestion ci-dessous !`,
 
       const data = await response.json();
 
-      const assistantMessage: Message = {
-        id: `assistant-${Date.now()}`,
-        role: "assistant",
-        content: data.response,
-        timestamp: new Date(),
-      };
+      const assistantMessage = createMessage("assistant", data.response);
 
-      setMessages((prev) => [...prev, assistantMessage]);
+      setConversation((prev) => [...prev, assistantMessage]);
     } catch (error) {
       console.error("Chat error:", error);
       toast({
@@ -152,17 +149,8 @@ Pose-moi une question sur tes rêves, ou choisis une suggestion ci-dessous !`,
   };
 
   const resetConversation = () => {
-    setMessages([]);
-    // Trigger greeting again
-    setTimeout(() => {
-      const greeting: Message = {
-        id: "greeting",
-        role: "assistant",
-        content: `🌙 Nouvelle conversation ! Comment puis-je t'aider à explorer tes rêves aujourd'hui ?`,
-        timestamp: new Date(),
-      };
-      setMessages([greeting]);
-    }, 100);
+    setConversation([]);
+    setGreeting("restart");
   };
 
   // Loading state
