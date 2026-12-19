@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { ownerScope } from "@/lib/dal";
 
 /** Strip HTML tags from a string to prevent XSS */
 function stripHtml(str: string): string {
@@ -36,16 +37,13 @@ export async function GET(
       return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
     }
 
-    const dream = await prisma.dream.findUnique({
-      where: { id },
+    // SECURITY: owner-scoped lookup; "missing" and "not yours" both answer 404.
+    const dream = await prisma.dream.findFirst({
+      where: { id, ...ownerScope(session.user.id) },
     });
 
     if (!dream) {
       return NextResponse.json({ error: "Rêve non trouvé" }, { status: 404 });
-    }
-
-    if (dream.userId !== session.user.id) {
-      return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
     }
 
     // Parse JSON strings for SQLite
@@ -77,16 +75,13 @@ export async function PATCH(
       return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
     }
 
-    const dream = await prisma.dream.findUnique({
-      where: { id },
+    // SECURITY: owner-scoped lookup; "missing" and "not yours" both answer 404.
+    const dream = await prisma.dream.findFirst({
+      where: { id, ...ownerScope(session.user.id) },
     });
 
     if (!dream) {
       return NextResponse.json({ error: "Rêve non trouvé" }, { status: 404 });
-    }
-
-    if (dream.userId !== session.user.id) {
-      return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
     }
 
     const body = await request.json();
@@ -151,16 +146,13 @@ export async function DELETE(
       return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
     }
 
-    const dream = await prisma.dream.findUnique({
-      where: { id },
+    // SECURITY: owner-scoped lookup; "missing" and "not yours" both answer 404.
+    const dream = await prisma.dream.findFirst({
+      where: { id, ...ownerScope(session.user.id) },
     });
 
     if (!dream) {
       return NextResponse.json({ error: "Rêve non trouvé" }, { status: 404 });
-    }
-
-    if (dream.userId !== session.user.id) {
-      return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
     }
 
     await prisma.dream.delete({

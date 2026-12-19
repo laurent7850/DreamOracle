@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { sendFunnelEmail, sendDay0FunnelEmail } from '@/lib/funnel-emails';
+import { isCronAuthorized } from '@/lib/bearer-auth';
 
 // POST /api/emails/funnel/backfill — Send funnel emails to all existing users based on registration date
 // Protected by CRON_SECRET — one-time use
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

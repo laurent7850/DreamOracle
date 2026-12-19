@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { ownerScope, requireUserId } from "@/lib/dal";
 import { Settings, User, Bell, Palette, Shield, Smartphone, CreditCard } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SettingsForm } from "./SettingsForm";
@@ -15,23 +16,25 @@ export const metadata = {
 };
 
 export default async function SettingsPage() {
+  // SECURITY: resolve the user here, not only in the layout (see lib/dal.ts).
+  const userId = await requireUserId();
   const session = await auth();
 
   let settings = await prisma.userSettings.findUnique({
-    where: { userId: session?.user?.id },
+    where: ownerScope(userId),
   });
 
   // Create default settings if not exist
-  if (!settings && session?.user?.id) {
+  if (!settings) {
     settings = await prisma.userSettings.create({
-      data: { userId: session.user.id },
+      data: { userId },
     });
   }
 
   // Fetch subscription info
-  const user = session?.user?.id
+  const user = userId
     ? await prisma.user.findUnique({
-        where: { id: session.user.id },
+        where: { id: userId },
         select: {
           subscriptionTier: true,
           subscriptionStatus: true,

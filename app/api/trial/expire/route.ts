@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { isCronAuthorized } from "@/lib/bearer-auth";
 
 interface TrialExpireUser {
   id: string;
@@ -11,10 +12,7 @@ interface TrialExpireUser {
 // POST /api/trial/expire - Expire finished Oracle+ trials
 // Protected by CRON_SECRET — should be called daily
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

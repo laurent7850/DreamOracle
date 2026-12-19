@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { sendFunnelEmail } from '@/lib/funnel-emails';
+import { isCronAuthorized } from '@/lib/bearer-auth';
 
 // Funnel steps and how many days after registration they fire
 const FUNNEL_STEPS = [
@@ -12,10 +13,7 @@ const FUNNEL_STEPS = [
 // POST /api/emails/funnel — Send funnel emails to trial users
 // Protected by CRON_SECRET — should be called daily
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendPushNotification } from "@/lib/web-push";
+import { isCronAuthorized } from "@/lib/bearer-auth";
 
 // This endpoint should be called by a cron job (e.g., every minute)
 // It checks which users should receive reminders at the current time
 export async function POST(request: NextRequest) {
   try {
     // Verify the request is from our cron service (simple API key check)
-    const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET;
-
     // Security: CRON_SECRET must be set in production
-    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    if (!isCronAuthorized(request)) {
       return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
     }
 

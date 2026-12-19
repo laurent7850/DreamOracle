@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { ownerScope, requireUserId } from "@/lib/dal";
 import {
   Moon,
   Calendar,
@@ -27,8 +27,11 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const dream = await prisma.dream.findUnique({
-    where: { id },
+  // SECURITY: metadata renders outside the page body; scope it to the owner too,
+  // otherwise any signed-in user could read another user's dream title.
+  const userId = await requireUserId();
+  const dream = await prisma.dream.findFirst({
+    where: { id, ...ownerScope(userId) },
     select: { title: true },
   });
 
@@ -42,18 +45,15 @@ export default async function DreamDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await auth();
+  const userId = await requireUserId();
   const { id } = await params;
 
-  const dream = await prisma.dream.findUnique({
-    where: { id },
+  // Same answer for "missing" and "not yours": no existence oracle on dream ids.
+  const dream = await prisma.dream.findFirst({
+    where: { id, ...ownerScope(userId) },
   });
 
   if (!dream) {
-    notFound();
-  }
-
-  if (dream.userId !== session?.user?.id) {
     notFound();
   }
 
