@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/db"
 import { isAuthorizedBearer } from "@/lib/bearer-auth"
+import { sanitizeBlogHtml } from "@/lib/sanitize-blog-html"
 
 // SECURITY: no fallback value. The secret used to default to a string committed in
 // this public repository; without BLOG_WEBHOOK_SECRET every publication is refused.
@@ -57,7 +58,15 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
-    const { title, slug, content, metaTitle, metaDescription, wordCount, featuredImage } = parsed.data
+    const { title, slug, metaTitle, metaDescription, wordCount, featuredImage } = parsed.data
+    // SECURITY: store only the allowlisted markup; /blog/[slug] sanitizes again on render.
+    const content = sanitizeBlogHtml(parsed.data.content)
+    if (!content.trim()) {
+      return NextResponse.json(
+        { error: "Invalid payload", issues: ["content: empty after sanitization"] },
+        { status: 400 }
+      )
+    }
 
     const post = await prisma.blogPost.upsert({
       where: { slug },
