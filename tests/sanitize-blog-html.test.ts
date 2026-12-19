@@ -110,6 +110,35 @@ describe("sanitizeBlogHtml: removes active content", () => {
     expect(out).toBe("<p>Texte</p>");
   });
 
+  it("drops heading ids that do not match the strict slug pattern", () => {
+    const rejected = [
+      "__NEXT_DATA__", // framework global (DOM clobbering)
+      "dataLayer", // camelCase analytics global
+      "_private",
+      "$jquery",
+      "Section",
+      "1-chiffre", // must start with a letter
+      "-tiret",
+      "tiret-",
+      "double--tiret",
+      "avec espace",
+      'x" onmouseover="alert(1)',
+      "x><script>alert(1)</script>",
+      "rêve", // non-ASCII
+      "a".repeat(65), // too long
+      "",
+    ];
+    for (const id of rejected) {
+      const out = sanitizeBlogHtml(`<h2 id="${id.replace(/"/g, "&quot;")}">T</h2>`);
+      expect(out, id).toBe("<h2>T</h2>");
+    }
+    expect(sanitizeBlogHtml(`<h2 id="${"a".repeat(64)}">T</h2>`)).toBe(`<h2 id="${"a".repeat(64)}">T</h2>`);
+  });
+
+  it("keeps ids off every non-heading element", () => {
+    expect(sanitizeBlogHtml('<p id="intro">a</p><a id="lien" href="/x">b</a><td id="c">c</td>')).not.toContain("id=");
+  });
+
   it("drops target values other than _blank", () => {
     expect(sanitizeBlogHtml('<a href="/blog" target="_top">x</a>')).toBe('<a href="/blog">x</a>');
   });
@@ -166,6 +195,16 @@ describe("sanitizeBlogHtml: keeps article markup", () => {
 
   it("demotes <h1> to <h2> (the page title is the only <h1>)", () => {
     expect(sanitizeBlogHtml("<h1>Titre</h1>")).toBe("<h2>Titre</h2>");
+  });
+
+  it("keeps slug ids on headings so table-of-contents anchors work", () => {
+    const toc =
+      '<ul><li><a href="#symboles-courants">Symboles</a></li></ul>' +
+      '<h2 id="symboles-courants">Symboles courants</h2>' +
+      '<h3 id="introduction">Introduction</h3>' +
+      '<h4 id="etape-2">Étape 2</h4>';
+    expect(sanitizeBlogHtml(toc)).toBe(toc);
+    expect(sanitizeBlogHtml('<h1 id="titre-principal" class="x">T</h1>')).toBe('<h2 id="titre-principal">T</h2>');
   });
 
   it("unwraps layout tags but keeps their text", () => {

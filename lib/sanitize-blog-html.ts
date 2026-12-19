@@ -15,6 +15,25 @@ const SITE_HOSTS = new Set(["dreamoracle.eu", "www.dreamoracle.eu"]);
 // rel tokens an article may carry; anything else is dropped.
 const ALLOWED_REL_TOKENS = new Set(["nofollow", "sponsored", "ugc", "noopener", "noreferrer"]);
 
+// Heading anchors (table of contents links such as <a href="#symboles-courants">).
+// SECURITY: an id becomes a named property of window and document (DOM clobbering).
+// Only lowercase slugs are kept: no uppercase, "_" or "$", so an id can never shadow the
+// camelCase or __double_underscore globals that Next.js, React and analytics scripts read
+// (__NEXT_DATA__, dataLayer...), and it cannot carry quotes, spaces or markup.
+const HEADING_ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const HEADING_ID_MAX_LENGTH = 64;
+
+function headingTransform(targetTag?: string): sanitizeHtml.Transformer {
+  return (tagName, attribs) => {
+    const id = attribs.id;
+    const kept: sanitizeHtml.Attributes = {};
+    if (typeof id === "string" && id.length <= HEADING_ID_MAX_LENGTH && HEADING_ID_PATTERN.test(id)) {
+      kept.id = id;
+    }
+    return { tagName: targetTag ?? tagName, attribs: kept };
+  };
+}
+
 function isExternalHref(href: string | undefined): boolean {
   if (!href) return false;
   // Same normalization sanitize-html applies before its scheme check.
@@ -43,6 +62,11 @@ const BLOG_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     img: ["src", "alt", "title", "width", "height", "loading"],
     th: ["colspan", "rowspan", "scope"],
     td: ["colspan", "rowspan"],
+    h2: ["id"],
+    h3: ["id"],
+    h4: ["id"],
+    h5: ["id"],
+    h6: ["id"],
   },
   // Links and images: http(s) or relative only. No javascript:, data:, vbscript:, mailto:.
   allowedSchemes: ["http", "https"],
@@ -55,7 +79,12 @@ const BLOG_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   nonTextTags: ["script", "style", "textarea", "option", "noscript", "iframe", "object", "embed", "template", "title", "head", "svg", "math"],
   transformTags: {
     // The page title is the only <h1>; demote article-level <h1> to <h2>.
-    h1: "h2",
+    h1: headingTransform("h2"),
+    h2: headingTransform(),
+    h3: headingTransform(),
+    h4: headingTransform(),
+    h5: headingTransform(),
+    h6: headingTransform(),
     a: (tagName, attribs) => {
       const rel = new Set(
         (attribs.rel ?? "")
